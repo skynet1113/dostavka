@@ -1,0 +1,2952 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+
+<meta name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover">
+
+<meta name="theme-color" content="#13243b">
+
+<meta name="description"
+      content="Интерактивная карта стоимости доставки лестниц и стремянок по Махачкале, Каспийску и окрестностям.">
+
+<title>Стоимость доставки | Аренда лестниц</title>
+
+<link rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+
+<style>
+
+* {
+    box-sizing: border-box;
+}
+
+:root {
+    --navy: #13243b;
+    --blue: #2563eb;
+    --background: #edf2f7;
+    --border: #dce4ee;
+}
+
+body {
+    margin: 0;
+    background: var(--background);
+    color: var(--navy);
+    font-family: Arial, Helvetica, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+}
+
+button {
+    font-family: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+button:focus-visible {
+    outline: 3px solid #60a5fa;
+    outline-offset: 3px;
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+.page {
+    max-width: 1300px;
+    margin: 18px auto;
+    background: white;
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow: 0 8px 35px rgba(15, 23, 42, 0.09);
+}
+
+.header {
+    padding: 23px 16px;
+    background: linear-gradient(135deg, #13243b, #22466d);
+    color: white;
+    text-align: center;
+}
+
+.header h1 {
+    margin: 0;
+    font-size: 29px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+}
+
+.header p {
+    margin: 8px 0 0;
+    color: #dbeafe;
+    font-size: 16px;
+}
+
+.legend {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+    padding: 16px;
+}
+
+.tariff {
+    text-align: center;
+    border: 2px solid var(--zone-color);
+    background: var(--zone-background);
+    border-radius: 13px;
+    padding: 11px 3px;
+}
+
+.tariff-price {
+    font-size: 23px;
+    font-weight: 800;
+    color: #142238;
+    white-space: nowrap;
+}
+
+.tariff-distance {
+    margin-top: 5px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #475569;
+    white-space: nowrap;
+}
+
+.notice {
+    margin: 0 16px 14px;
+    padding: 12px;
+    background: #fff8e8;
+    border: 1px solid #f4d48b;
+    border-radius: 12px;
+    color: #854d0e;
+    text-align: center;
+    font-size: 15px;
+    line-height: 1.55;
+}
+
+.instruction {
+    text-align: center;
+    padding: 0 12px 15px;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+#mapSection {
+    position: relative;
+    background: white;
+    display: flex;
+    flex-direction: column;
+}
+
+.toolbar {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    padding: 10px 14px;
+    background: #f8fafc;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+}
+
+.tool-button {
+    min-height: 45px;
+    border: 1px solid #ccd7e5;
+    background: white;
+    color: #18304e;
+    border-radius: 10px;
+    font-weight: 700;
+    font-size: 14px;
+    padding: 8px 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    transition: background 0.15s;
+}
+
+.tool-button:hover {
+    background: #eaf2ff;
+}
+
+.tool-button:active {
+    transform: scale(0.98);
+}
+
+.tool-button.primary {
+    background: #2563eb;
+    color: white;
+    border-color: #2563eb;
+}
+
+.tool-button.primary:hover {
+    background: #1d4ed8;
+}
+
+.tool-button.dark {
+    background: #13243b;
+    color: white;
+    border-color: #13243b;
+}
+
+.tool-icon {
+    font-size: 19px;
+    line-height: 1;
+}
+
+.map-container {
+    position: relative;
+    height: 73vh;
+    height: 73dvh;
+    min-height: 480px;
+    background: #e5edf5;
+}
+
+#map {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+#loading {
+    position: absolute;
+    z-index: 6;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    background: white;
+    padding: 17px 24px;
+    border-radius: 14px;
+    box-shadow: 0 4px 25px rgba(0,0,0,0.15);
+    font-size: 15px;
+    font-weight: 700;
+    text-align: center;
+    pointer-events: none;
+}
+
+.spinner {
+    width: 28px;
+    height: 28px;
+    margin: 0 auto 10px;
+    border-radius: 50%;
+    border: 4px solid #dbeafe;
+    border-top-color: #2563eb;
+    animation: spinning 0.8s linear infinite;
+}
+
+@keyframes spinning {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+#mapError {
+    position: absolute;
+    z-index: 8;
+    top: 15px;
+    left: 15px;
+    right: 60px;
+    padding: 13px;
+    border: 1px solid #fca5a5;
+    border-radius: 12px;
+    background: #fff1f2;
+    color: #991b1b;
+    line-height: 1.5;
+    font-size: 14px;
+}
+
+#mapError button {
+    margin-top: 8px;
+    padding: 8px 14px;
+    background: #991b1b;
+    color: white;
+    border: none;
+    border-radius: 8px;
+}
+
+.price-label {
+    background: rgba(255,255,255,0.97);
+    padding: 6px 11px;
+    border: 2.5px solid;
+    border-radius: 30px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    color: #13243b;
+    font-weight: 800;
+    font-size: 16px;
+    white-space: nowrap;
+    pointer-events: none;
+    user-select: none;
+}
+
+.warehouse-marker {
+    width: 43px;
+    height: 43px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 23px;
+    background: #13243b;
+    border: 3px solid white;
+    box-shadow: 0 3px 12px rgba(0,0,0,0.3);
+    border-radius: 50%;
+    cursor: pointer;
+}
+
+.selected-marker {
+    width: 21px;
+    height: 21px;
+    border-radius: 50%;
+    background: #13243b;
+    border: 4px solid white;
+    box-shadow: 0 0 0 3px #13243b,
+                0 3px 10px rgba(0,0,0,0.35);
+    pointer-events: none;
+}
+
+.gps-marker {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #2563eb;
+    border: 4px solid white;
+    box-shadow: 0 0 0 7px rgba(37,99,235,0.25);
+    pointer-events: none;
+}
+
+.maplibregl-popup-content {
+    border-radius: 16px !important;
+    padding: 16px !important;
+    box-shadow: 0 5px 25px rgba(0,0,0,0.2) !important;
+    font-family: Arial, sans-serif;
+    color: #13243b;
+}
+
+.maplibregl-popup-close-button {
+    font-size: 23px;
+    padding: 4px 9px;
+    color: #64748b;
+}
+
+.maplibregl-ctrl-group {
+    border-radius: 12px !important;
+    overflow: hidden;
+}
+
+.maplibregl-ctrl-group button {
+    width: 40px !important;
+    height: 40px !important;
+}
+
+.maplibregl-ctrl-attrib {
+    font-size: 10px !important;
+}
+
+.popup-title {
+    font-size: 16px;
+    font-weight: 800;
+    margin-bottom: 8px;
+    padding-right: 15px;
+}
+
+.popup-address {
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.popup-price {
+    font-size: 24px;
+    font-weight: 800;
+    line-height: 1.4;
+}
+
+.popup-distance {
+    font-size: 13px;
+    color: #64748b;
+    margin-top: 5px;
+}
+
+.popup-subtext {
+    font-size: 13px;
+    margin-top: 5px;
+    color: #475569;
+}
+
+.result {
+    background: white;
+    padding: 15px 18px;
+    border-top: 1px solid var(--border);
+}
+
+.result-placeholder {
+    text-align: center;
+    color: #52647b;
+    font-size: 15px;
+    padding: 7px 0;
+    line-height: 1.5;
+}
+
+.result-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.result-zone {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 16px;
+    font-weight: 800;
+}
+
+.zone-dot {
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.result-distance {
+    font-size: 14px;
+    color: #64748b;
+    text-align: right;
+}
+
+.result-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.result-item {
+    padding: 12px 4px;
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    text-align: center;
+}
+
+.result-item.total {
+    background: #13243b;
+    color: white;
+    border-color: #13243b;
+}
+
+.result-caption {
+    font-size: 13px;
+    line-height: 1.3;
+}
+
+.result-value {
+    font-size: 23px;
+    margin-top: 6px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.agreement {
+    padding: 15px;
+    border-radius: 12px;
+    background: #f1f5f9;
+    text-align: center;
+    font-size: 18px;
+    font-weight: 800;
+}
+
+#message {
+    padding: 10px 14px;
+    background: #eff6ff;
+    color: #1e40af;
+    text-align: center;
+    font-size: 14px;
+    line-height: 1.4;
+}
+
+#message.warning {
+    background: #fff7ed;
+    color: #9a3412;
+}
+
+.footer {
+    padding: 19px 15px;
+    background: #f8fafc;
+    text-align: center;
+    border-top: 1px solid var(--border);
+    color: #475569;
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+.footer strong {
+    color: #13243b;
+}
+
+.address {
+    margin-top: 9px;
+    font-size: 14px;
+}
+
+.address a {
+    color: #1d4ed8;
+    text-decoration: none;
+    font-weight: 700;
+}
+
+.address a:hover {
+    text-decoration: underline;
+}
+
+/* Полноэкранный режим */
+
+body.expanded {
+    overflow: hidden;
+}
+
+body.expanded #mapSection,
+#mapSection:fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    max-width: none;
+    background: white;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+}
+
+body.expanded .map-container,
+#mapSection:fullscreen .map-container {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+}
+
+body.expanded .toolbar,
+#mapSection:fullscreen .toolbar {
+    flex-shrink: 0;
+}
+
+body.expanded .result,
+#mapSection:fullscreen .result {
+    flex-shrink: 0;
+    max-height: 34vh;
+    overflow-y: auto;
+}
+
+/* Планшеты */
+
+@media (max-width: 900px) {
+
+    .page {
+        margin: 0;
+        border-radius: 0;
+    }
+
+    .legend {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .tariff-price {
+        font-size: 22px;
+    }
+
+}
+
+/* Смартфоны */
+
+@media (max-width: 650px) {
+
+    .header {
+        padding: 17px 8px;
+    }
+
+    .header h1 {
+        font-size: 21px;
+        letter-spacing: 0;
+    }
+
+    .header p {
+        font-size: 13px;
+        margin-top: 6px;
+    }
+
+    .legend {
+        gap: 7px;
+        padding: 10px;
+    }
+
+    .tariff {
+        padding: 8px 2px;
+        border-radius: 11px;
+    }
+
+    .tariff-price {
+        font-size: 20px;
+    }
+
+    .tariff-distance {
+        margin-top: 4px;
+        font-size: 12px;
+    }
+
+    .notice {
+        margin: 0 10px 12px;
+        padding: 10px 6px;
+        font-size: 13px;
+    }
+
+    .instruction {
+        font-size: 14px;
+        padding-bottom: 12px;
+    }
+
+    .toolbar {
+        padding: 7px;
+        gap: 5px;
+    }
+
+    .tool-button {
+        min-height: 55px;
+        font-size: 11px;
+        flex-direction: column;
+        gap: 5px;
+        padding: 5px 2px;
+        border-radius: 9px;
+        line-height: 1.15;
+    }
+
+    .tool-icon {
+        font-size: 20px;
+    }
+
+    .map-container {
+        height: 65vh;
+        height: 65dvh;
+        min-height: 390px;
+    }
+
+    .price-label {
+        font-size: 12px;
+        padding: 4px 7px;
+        border-width: 2px;
+    }
+
+    .warehouse-marker {
+        width: 36px;
+        height: 36px;
+        font-size: 20px;
+    }
+
+    .maplibregl-ctrl-group button {
+        width: 36px !important;
+        height: 36px !important;
+    }
+
+    .result {
+        padding: 12px 10px;
+    }
+
+    .result-heading {
+        margin-bottom: 9px;
+    }
+
+    .result-zone {
+        font-size: 14px;
+    }
+
+    .result-distance {
+        font-size: 12px;
+    }
+
+    .result-grid {
+        gap: 6px;
+    }
+
+    .result-item {
+        padding: 10px 3px;
+    }
+
+    .result-caption {
+        font-size: 11px;
+    }
+
+    .result-value {
+        font-size: 18px;
+    }
+
+    .result-placeholder {
+        font-size: 13px;
+    }
+
+    .footer {
+        font-size: 13px;
+        padding: 15px 10px;
+    }
+
+    .address {
+        font-size: 13px;
+    }
+
+    #message {
+        font-size: 13px;
+        padding: 8px;
+    }
+
+}
+
+/* Небольшие экраны */
+
+@media (max-width: 360px) {
+
+    .header h1 {
+        font-size: 19px;
+    }
+
+    .tariff-price {
+        font-size: 18px;
+    }
+
+    .tool-button {
+        font-size: 10px;
+    }
+
+    .result-value {
+        font-size: 16px;
+    }
+
+    .price-label {
+        font-size: 11px;
+        padding: 4px 5px;
+    }
+
+}
+
+/* Горизонтальный режим телефона */
+
+@media (max-height: 500px) {
+
+    body.expanded .toolbar {
+        padding: 4px 6px;
+    }
+
+    body.expanded .tool-button {
+        min-height: 35px;
+        flex-direction: row;
+        font-size: 11px;
+    }
+
+    body.expanded .result {
+        padding: 6px 10px;
+        max-height: 30vh;
+    }
+
+    body.expanded .result-item {
+        padding: 5px 3px;
+    }
+
+    body.expanded .result-heading {
+        margin-bottom: 5px;
+    }
+
+    body.expanded .result-value {
+        font-size: 16px;
+        margin-top: 3px;
+    }
+
+}
+
+</style>
+</head>
+
+<body>
+
+<main class="page">
+
+    <header class="header">
+
+        <h1>СТОИМОСТЬ ДОСТАВКИ</h1>
+
+        <p>
+            Аренда лестниц и стремянок
+            • Махачкала и Каспийск
+        </p>
+
+    </header>
+
+    <div class="legend" id="legend"></div>
+
+    <div class="notice">
+
+        <strong>Стоимость указана в одну сторону.</strong>
+
+        <br>
+
+        Обратный вывоз оплачивается отдельно
+        по тому же тарифу.
+
+    </div>
+
+    <div class="instruction">
+
+        👇 Найдите свой дом и нажмите на него,
+        чтобы узнать стоимость доставки
+
+    </div>
+
+    <section id="mapSection">
+
+        <div class="toolbar">
+
+            <button class="tool-button primary"
+                    id="gpsButton"
+                    type="button">
+
+                <span class="tool-icon">◎</span>
+
+                <span id="gpsText">Где я?</span>
+
+            </button>
+
+            <button class="tool-button"
+                    id="allButton"
+                    type="button">
+
+                <span class="tool-icon">🗺️</span>
+
+                <span>Все зоны</span>
+
+            </button>
+
+            <button class="tool-button"
+                    id="warehouseButton"
+                    type="button">
+
+                <span class="tool-icon">🏠</span>
+
+                <span>Самовывоз</span>
+
+            </button>
+
+            <button class="tool-button dark"
+                    id="fullscreenButton"
+                    type="button">
+
+                <span class="tool-icon"
+                      id="fullscreenIcon">⛶</span>
+
+                <span id="fullscreenText">На весь экран</span>
+
+            </button>
+
+        </div>
+
+        <div class="map-container">
+
+            <div id="map"></div>
+
+            <div id="loading">
+
+                <div class="spinner"></div>
+
+                Загрузка карты...
+
+            </div>
+
+            <div id="mapError" hidden>
+
+                <div id="mapErrorText"></div>
+
+                <button type="button"
+                        onclick="location.reload()">
+
+                    Обновить страницу
+
+                </button>
+
+            </div>
+
+        </div>
+
+        <div id="message"
+             role="status"
+             aria-live="polite"
+             hidden>
+        </div>
+
+        <div class="result"
+             id="result"
+             aria-live="polite">
+
+            <div class="result-placeholder">
+
+                📍 Нажмите на карту или выберите «Где я?»,
+                чтобы рассчитать стоимость.
+
+            </div>
+
+        </div>
+
+    </section>
+
+    <footer class="footer">
+
+        <strong>
+            За пределами указанных зон —
+            по договорённости.
+        </strong>
+
+        <br>
+
+        Расстояние рассчитывается по прямой
+        от пункта проката.
+
+        <div class="address">
+
+            🏠 Пункт проката:
+
+            <br>
+
+            <a href="https://yandex.ru/maps/?ll=47.417323%2C42.974537&z=17&pt=47.417323%2C42.974537%2Cpm2rdm"
+               target="_blank"
+               rel="noopener noreferrer">
+
+                Махачкала, ул. Нигматулы Магомедова, 81к1
+
+            </a>
+
+        </div>
+
+    </footer>
+
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+
+<script>
+
+// =====================================================
+// ОСНОВНЫЕ НАСТРОЙКИ ДОСТАВКИ
+// =====================================================
+
+// Координаты пункта проката:
+// сначала долгота, затем широта.
+
+const center = [
+    47.41732346447917,
+    42.974537112447166
+];
+
+// Шаг между зонами в метрах.
+
+const step = 3000;
+
+// Тарифы в одну сторону.
+
+const tariffs = [
+
+    {
+        price: 500,
+        color: "#16a34a",
+        name: "Зелёная зона"
+    },
+
+    {
+        price: 600,
+        color: "#eab308",
+        name: "Жёлтая зона"
+    },
+
+    {
+        price: 700,
+        color: "#f97316",
+        name: "Оранжевая зона"
+    },
+
+    {
+        price: 800,
+        color: "#dc2626",
+        name: "Красная зона"
+    },
+
+    {
+        price: 900,
+        color: "#9333ea",
+        name: "Фиолетовая зона"
+    },
+
+    {
+        price: 1000,
+        color: "#2563eb",
+        name: "Синяя зона"
+    }
+
+];
+
+// Прозрачность заливки зон.
+
+const zoneOpacity = 0.23;
+
+// Классическое оформление.
+
+const mapStyle =
+    "https://tiles.openfreemap.org/styles/liberty";
+
+const earthRadius = 6371000;
+
+const count = tariffs.length;
+
+const maxDistance = step * count;
+
+// =====================================================
+// ПЕРЕМЕННЫЕ
+// =====================================================
+
+let map = null;
+
+let warehouseMarker = null;
+
+let selectedMarker = null;
+
+let gpsMarker = null;
+
+let activePopup = null;
+
+let priceMarkers = [];
+
+let mapReady = false;
+
+let fullscreenMode = false;
+
+let loadingTimer = null;
+
+let initialView = true;
+
+let gpsRequestNumber = 0;
+
+const loading =
+    document.getElementById("loading");
+
+const result =
+    document.getElementById("result");
+
+const message =
+    document.getElementById("message");
+
+const gpsButton =
+    document.getElementById("gpsButton");
+
+const gpsText =
+    document.getElementById("gpsText");
+
+const mapSection =
+    document.getElementById("mapSection");
+
+// =====================================================
+// ФОРМАТИРОВАНИЕ
+// =====================================================
+
+function formatPrice(price) {
+
+    return price.toLocaleString("ru-RU") + " ₽";
+
+}
+
+function formatDistance(meters) {
+
+    return (meters / 1000).toLocaleString(
+        "ru-RU",
+        {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        }
+    ) + " км";
+
+}
+
+// =====================================================
+// ВЕРХНИЕ ТАРИФНЫЕ ПЛАШКИ
+// =====================================================
+
+function createLegend() {
+
+    const legend =
+        document.getElementById("legend");
+
+    legend.innerHTML = "";
+
+    tariffs.forEach(function(tariff, index) {
+
+        const min = index * step / 1000;
+
+        const max = (index + 1) * step / 1000;
+
+        const card = document.createElement("div");
+
+        card.className = "tariff";
+
+        card.style.setProperty(
+            "--zone-color",
+            tariff.color
+        );
+
+        card.style.setProperty(
+            "--zone-background",
+            tariff.color + "12"
+        );
+
+        card.innerHTML = `
+
+            <div class="tariff-price">
+
+                ${formatPrice(tariff.price)}
+
+            </div>
+
+            <div class="tariff-distance">
+
+                ${min}–${max} км
+
+            </div>
+
+        `;
+
+        legend.appendChild(card);
+
+    });
+
+}
+
+createLegend();
+
+// =====================================================
+// СООБЩЕНИЯ
+// =====================================================
+
+function showMessage(text, warning = false) {
+
+    message.textContent = text;
+
+    message.classList.toggle("warning", warning);
+
+    message.hidden = false;
+
+    resizeMap();
+
+}
+
+function hideMessage() {
+
+    message.hidden = true;
+
+    resizeMap();
+
+}
+
+function showMapError(text) {
+
+    loading.hidden = true;
+
+    document.getElementById("mapErrorText")
+        .textContent = text;
+
+    document.getElementById("mapError")
+        .hidden = false;
+
+}
+
+function hideMapError() {
+
+    document.getElementById("mapError")
+        .hidden = true;
+
+}
+
+// =====================================================
+// МАТЕМАТИКА РАССТОЯНИЙ
+// =====================================================
+
+function radians(degrees) {
+
+    return degrees * Math.PI / 180;
+
+}
+
+function degrees(radiansValue) {
+
+    return radiansValue * 180 / Math.PI;
+
+}
+
+// Расстояние по прямой по поверхности Земли.
+
+function getDistance(lng, lat) {
+
+    const lat1 = radians(center[1]);
+
+    const lat2 = radians(lat);
+
+    const deltaLat = radians(lat - center[1]);
+
+    const deltaLng = radians(lng - center[0]);
+
+    const a =
+
+        Math.sin(deltaLat / 2) ** 2 +
+
+        Math.cos(lat1) *
+
+        Math.cos(lat2) *
+
+        Math.sin(deltaLng / 2) ** 2;
+
+    const safeA = Math.min(1, Math.max(0, a));
+
+    const c = 2 * Math.atan2(
+
+        Math.sqrt(safeA),
+
+        Math.sqrt(1 - safeA)
+
+    );
+
+    return earthRadius * c;
+
+}
+
+// Получение координат точки на окружности.
+
+function getPoint(distance, bearing) {
+
+    const angularDistance = distance / earthRadius;
+
+    const angle = radians(bearing);
+
+    const lat1 = radians(center[1]);
+
+    const lng1 = radians(center[0]);
+
+    const lat2 = Math.asin(
+
+        Math.sin(lat1) *
+
+        Math.cos(angularDistance) +
+
+        Math.cos(lat1) *
+
+        Math.sin(angularDistance) *
+
+        Math.cos(angle)
+
+    );
+
+    const lng2 = lng1 + Math.atan2(
+
+        Math.sin(angle) *
+
+        Math.sin(angularDistance) *
+
+        Math.cos(lat1),
+
+        Math.cos(angularDistance) -
+
+        Math.sin(lat1) *
+
+        Math.sin(lat2)
+
+    );
+
+    return [
+
+        degrees(lng2),
+
+        degrees(lat2)
+
+    ];
+
+}
+
+// Создание окружности.
+
+function makeRing(radius) {
+
+    const points = [];
+
+    for (let angle = 0; angle < 360; angle++) {
+
+        points.push(getPoint(radius, angle));
+
+    }
+
+    points.push([...points[0]]);
+
+    return points;
+
+}
+
+// Определение тарифной зоны.
+
+function getTariff(distance) {
+
+    const index = Math.max(
+
+        0,
+
+        Math.ceil(distance / step) - 1
+
+    );
+
+    if (index >= count) {
+
+        return null;
+
+    }
+
+    return {
+
+        ...tariffs[index],
+
+        index: index
+
+    };
+
+}
+
+// =====================================================
+// СОЗДАНИЕ ЦВЕТНЫХ ЗОН
+// =====================================================
+
+function buildZones() {
+
+    const features = [];
+
+    for (let i = 0; i < count; i++) {
+
+        const outerRadius = (i + 1) * step;
+
+        const innerRadius = i * step;
+
+        const outerRing =
+            makeRing(outerRadius).reverse();
+
+        const coordinates = [outerRing];
+
+        if (i > 0) {
+
+            coordinates.push(
+
+                makeRing(innerRadius)
+
+            );
+
+        }
+
+        features.push({
+
+            type: "Feature",
+
+            properties: {
+
+                color: tariffs[i].color,
+
+                price: tariffs[i].price,
+
+                zone: i + 1
+
+            },
+
+            geometry: {
+
+                type: "Polygon",
+
+                coordinates: coordinates
+
+            }
+
+        });
+
+    }
+
+    return {
+
+        type: "FeatureCollection",
+
+        features: features
+
+    };
+
+}
+
+// Отдельные линии границ тарифных зон.
+
+function buildZoneLines() {
+
+    return {
+
+        type: "FeatureCollection",
+
+        features: tariffs.map(function(tariff, index) {
+
+            return {
+
+                type: "Feature",
+
+                properties: {
+
+                    color: tariff.color
+
+                },
+
+                geometry: {
+
+                    type: "LineString",
+
+                    coordinates: makeRing(
+
+                        (index + 1) * step
+
+                    )
+
+                }
+
+            };
+
+        })
+
+    };
+
+}
+
+// =====================================================
+// ОТРИСОВКА ЗОН НА КАРТЕ
+// =====================================================
+
+function drawZones() {
+
+    if (!map) {
+
+        return;
+
+    }
+
+    const style = map.getStyle();
+
+    if (!style || !style.layers) {
+
+        return;
+
+    }
+
+    const firstSymbolLayer =
+
+        style.layers.find(function(layer) {
+
+            return layer.type === "symbol";
+
+        });
+
+    const beforeId = firstSymbolLayer
+
+        ? firstSymbolLayer.id
+
+        : undefined;
+
+    if (!map.getSource("delivery-zones")) {
+
+        map.addSource("delivery-zones", {
+
+            type: "geojson",
+
+            data: buildZones()
+
+        });
+
+    }
+
+    if (!map.getSource("delivery-borders")) {
+
+        map.addSource("delivery-borders", {
+
+            type: "geojson",
+
+            data: buildZoneLines()
+
+        });
+
+    }
+
+    if (!map.getLayer("delivery-fill")) {
+
+        map.addLayer({
+
+            id: "delivery-fill",
+
+            type: "fill",
+
+            source: "delivery-zones",
+
+            paint: {
+
+                "fill-color": ["get", "color"],
+
+                "fill-opacity": zoneOpacity,
+
+                "fill-antialias": true
+
+            }
+
+        }, beforeId);
+
+    }
+
+    if (!map.getLayer("delivery-lines")) {
+
+        map.addLayer({
+
+            id: "delivery-lines",
+
+            type: "line",
+
+            source: "delivery-borders",
+
+            paint: {
+
+                "line-color": ["get", "color"],
+
+                "line-width": 2.5,
+
+                "line-opacity": 0.96
+
+            }
+
+        }, beforeId);
+
+    }
+
+    if (priceMarkers.length === 0) {
+
+        createPriceMarkers();
+
+    }
+
+}
+
+// =====================================================
+// ЦЕННИКИ НА КАРТЕ
+// =====================================================
+
+function createPriceMarkers() {
+
+    const angles = [
+
+        45,
+
+        125,
+
+        45,
+
+        125,
+
+        45,
+
+        125
+
+    ];
+
+    tariffs.forEach(function(tariff, index) {
+
+        const markerElement =
+            document.createElement("div");
+
+        markerElement.className = "price-label";
+
+        markerElement.textContent =
+            formatPrice(tariff.price);
+
+        markerElement.style.borderColor =
+            tariff.color;
+
+        markerElement.setAttribute(
+
+            "aria-hidden",
+
+            "true"
+
+        );
+
+        const markerPosition = getPoint(
+
+            step * (index + 0.57),
+
+            angles[index]
+
+        );
+
+        const marker = new maplibregl.Marker({
+
+            element: markerElement,
+
+            anchor: "center"
+
+        })
+
+        .setLngLat(markerPosition)
+
+        .addTo(map);
+
+        priceMarkers.push(marker);
+
+    });
+
+    updatePriceMarkers();
+
+}
+
+// Скрываем ценники при сильном приближении,
+// чтобы они не закрывали дома.
+
+function updatePriceMarkers() {
+
+    if (!map) {
+
+        return;
+
+    }
+
+    const zoom = map.getZoom();
+
+    const usedRects = [];
+
+    if (warehouseMarker) {
+
+        usedRects.push(
+
+            warehouseMarker.getElement()
+                .getBoundingClientRect()
+
+        );
+
+    }
+
+    priceMarkers.forEach(function(marker) {
+
+        const element = marker.getElement();
+
+        if (zoom > 14) {
+
+            element.style.visibility = "hidden";
+
+            return;
+
+        }
+
+        element.style.visibility = "visible";
+
+        const rect = element.getBoundingClientRect();
+
+        const overlap = usedRects.some(function(other) {
+
+            return !(
+
+                rect.right + 3 < other.left ||
+
+                rect.left > other.right + 3 ||
+
+                rect.bottom + 3 < other.top ||
+
+                rect.top > other.bottom + 3
+
+            );
+
+        });
+
+        if (overlap) {
+
+            element.style.visibility = "hidden";
+
+        } else {
+
+            usedRects.push(rect);
+
+        }
+
+    });
+
+}
+
+// =====================================================
+// ПУНКТ ПРОКАТА
+// =====================================================
+
+function createWarehouseMarker() {
+
+    const element = document.createElement("button");
+
+    element.className = "warehouse-marker";
+
+    element.type = "button";
+
+    element.textContent = "🏠";
+
+    element.title = "Пункт проката лестниц";
+
+    element.setAttribute(
+
+        "aria-label",
+
+        "Показать пункт проката"
+
+    );
+
+    element.addEventListener("click", function(event) {
+
+        event.stopPropagation();
+
+        showWarehouse();
+
+    });
+
+    warehouseMarker = new maplibregl.Marker({
+
+        element: element,
+
+        anchor: "center"
+
+    })
+
+    .setLngLat(center)
+
+    .addTo(map);
+
+}
+
+function closePopup() {
+
+    if (activePopup) {
+
+        activePopup.remove();
+
+        activePopup = null;
+
+    }
+
+}
+
+function showWarehouse() {
+
+    if (!mapReady) {
+
+        return;
+
+    }
+
+    initialView = false;
+
+    cancelGpsRequest();
+
+    hideMessage();
+
+    closePopup();
+
+    removeSelectedMarker();
+
+    resetResult();
+
+    map.flyTo({
+
+        center: center,
+
+        zoom: 16.7,
+
+        duration: 1100
+
+    });
+
+    activePopup = new maplibregl.Popup({
+
+        offset: 25,
+
+        maxWidth: "260px",
+
+        closeOnClick: false
+
+    })
+
+    .setLngLat(center)
+
+    .setHTML(`
+
+        <div class="popup-title">
+
+            🏠 Пункт проката лестниц
+
+        </div>
+
+        <div class="popup-address">
+
+            Махачкала,
+
+            <br>
+
+            ул. Нигматулы Магомедова, 81к1
+
+            <br><br>
+
+            <a href="https://yandex.ru/maps/?ll=47.417323%2C42.974537&z=17&pt=47.417323%2C42.974537%2Cpm2rdm"
+
+               target="_blank"
+
+               rel="noopener noreferrer"
+
+               style="color:#2563eb;font-weight:bold;">
+
+                Открыть в Яндекс Картах
+
+            </a>
+
+        </div>
+
+    `)
+
+    .addTo(map);
+
+    result.innerHTML = `
+
+        <div class="result-placeholder">
+
+            🏠 <strong>Адрес самовывоза</strong>
+
+            <br>
+
+            Махачкала, ул. Нигматулы Магомедова, 81к1
+
+        </div>
+
+    `;
+
+    resizeMap();
+
+}
+
+// =====================================================
+// ОБЩИЙ ВИД КАРТЫ
+// =====================================================
+
+function showAll(animate = true) {
+
+    if (!map) {
+
+        return;
+
+    }
+
+    const bounds = new maplibregl.LngLatBounds();
+
+    for (let angle = 0; angle < 360; angle += 5) {
+
+        bounds.extend(
+
+            getPoint(maxDistance, angle)
+
+        );
+
+    }
+
+    const isMobile = window.innerWidth < 650;
+
+    map.fitBounds(bounds, {
+
+        padding: isMobile ? 22 : 40,
+
+        duration: animate ? 900 : 0,
+
+        bearing: 0,
+
+        pitch: 0
+
+    });
+
+}
+
+function resetToAllZones() {
+
+    if (!mapReady) {
+
+        return;
+
+    }
+
+    cancelGpsRequest();
+
+    closePopup();
+
+    removeSelectedMarker();
+
+    hideMessage();
+
+    resetResult();
+
+    initialView = true;
+
+    requestAnimationFrame(function() {
+
+        map.resize();
+
+        showAll(true);
+
+    });
+
+}
+
+function resetResult() {
+
+    result.innerHTML = `
+
+        <div class="result-placeholder">
+
+            📍 Нажмите на карту или выберите «Где я?»,
+            чтобы рассчитать стоимость.
+
+        </div>
+
+    `;
+
+    resizeMap();
+
+}
+
+function removeSelectedMarker() {
+
+    if (selectedMarker) {
+
+        selectedMarker.remove();
+
+        selectedMarker = null;
+
+    }
+
+}
+
+// =====================================================
+// РАСЧЁТ СТОИМОСТИ ДОСТАВКИ
+// =====================================================
+
+function calculateDelivery(lng, lat, fromGPS = false) {
+
+    initialView = false;
+
+    closePopup();
+
+    removeSelectedMarker();
+
+    const distance = getDistance(lng, lat);
+
+    const tariff = getTariff(distance);
+
+    const distanceText = formatDistance(distance);
+
+    if (!fromGPS) {
+
+        const markerElement =
+            document.createElement("div");
+
+        markerElement.className = "selected-marker";
+
+        selectedMarker = new maplibregl.Marker({
+
+            element: markerElement,
+
+            anchor: "center"
+
+        })
+
+        .setLngLat([lng, lat])
+
+        .addTo(map);
+
+    }
+
+    let popupContent = "";
+
+    if (tariff) {
+
+        const delivery = tariff.price;
+
+        const pickup = tariff.price;
+
+        const total = delivery + pickup;
+
+        popupContent = `
+
+            <div class="popup-title">
+
+                ${fromGPS
+                    ? "📍 Ваше местоположение"
+                    : "📍 Стоимость доставки"}
+
+            </div>
+
+            <div class="popup-price">
+
+                ${formatPrice(delivery)}
+
+            </div>
+
+            <div class="popup-subtext">
+
+                В одну сторону
+
+            </div>
+
+            <div class="popup-subtext">
+
+                С вывозом:
+                <strong>${formatPrice(total)}</strong>
+
+            </div>
+
+            <div class="popup-distance">
+
+                ${distanceText} по прямой
+
+            </div>
+
+        `;
+
+        result.innerHTML = `
+
+            <div class="result-heading">
+
+                <div class="result-zone">
+
+                    <span class="zone-dot"
+                          style="background:${tariff.color}">
+                    </span>
+
+                    ${tariff.name}
+
+                </div>
+
+                <div class="result-distance">
+
+                    ${distanceText} по прямой
+
+                </div>
+
+            </div>
+
+            <div class="result-grid">
+
+                <div class="result-item">
+
+                    <div class="result-caption">
+
+                        Доставка
+
+                    </div>
+
+                    <div class="result-value">
+
+                        ${formatPrice(delivery)}
+
+                    </div>
+
+                </div>
+
+                <div class="result-item">
+
+                    <div class="result-caption">
+
+                        Вывоз
+
+                    </div>
+
+                    <div class="result-value">
+
+                        ${formatPrice(pickup)}
+
+                    </div>
+
+                </div>
+
+                <div class="result-item total">
+
+                    <div class="result-caption">
+
+                        Доставка + вывоз
+
+                    </div>
+
+                    <div class="result-value">
+
+                        ${formatPrice(total)}
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        `;
+
+    } else {
+
+        popupContent = `
+
+            <div class="popup-title">
+
+                📍 За пределами зон
+
+            </div>
+
+            <div style="
+                font-size:18px;
+                font-weight:800;
+                line-height:1.4;
+            ">
+
+                По договорённости
+
+            </div>
+
+            <div class="popup-distance">
+
+                ${distanceText} по прямой
+
+            </div>
+
+        `;
+
+        result.innerHTML = `
+
+            <div class="result-heading">
+
+                <div class="result-zone">
+
+                    <span class="zone-dot"
+                          style="background:#94a3b8">
+                    </span>
+
+                    За пределами зон
+
+                </div>
+
+                <div class="result-distance">
+
+                    ${distanceText}
+
+                </div>
+
+            </div>
+
+            <div class="agreement">
+
+                Стоимость по договорённости
+
+            </div>
+
+        `;
+
+    }
+
+    activePopup = new maplibregl.Popup({
+
+        offset: 18,
+
+        maxWidth: "245px",
+
+        closeOnClick: false
+
+    })
+
+    .setLngLat([lng, lat])
+
+    .setHTML(popupContent)
+
+    .addTo(map);
+
+    resizeMap();
+
+    return distance;
+
+}
+
+// =====================================================
+// ОПРЕДЕЛЕНИЕ МЕСТОПОЛОЖЕНИЯ
+// =====================================================
+
+function cancelGpsRequest() {
+
+    gpsRequestNumber++;
+
+    gpsButton.disabled = false;
+
+    gpsText.textContent = "Где я?";
+
+}
+
+function findMe() {
+
+    if (!mapReady) {
+
+        showMessage(
+
+            "Дождитесь загрузки карты.",
+
+            true
+
+        );
+
+        return;
+
+    }
+
+    if (!navigator.geolocation) {
+
+        showMessage(
+
+            "Геолокация недоступна. Выберите дом вручную.",
+
+            true
+
+        );
+
+        return;
+
+    }
+
+    const requestNumber = ++gpsRequestNumber;
+
+    gpsButton.disabled = true;
+
+    gpsText.textContent = "Поиск...";
+
+    showMessage(
+
+        "Определяем ваше местоположение..."
+
+    );
+
+    navigator.geolocation.getCurrentPosition(
+
+        function(position) {
+
+            if (requestNumber !== gpsRequestNumber) {
+
+                return;
+
+            }
+
+            gpsButton.disabled = false;
+
+            gpsText.textContent = "Где я?";
+
+            const lng = position.coords.longitude;
+
+            const lat = position.coords.latitude;
+
+            const accuracy = position.coords.accuracy;
+
+            if (gpsMarker) {
+
+                gpsMarker.remove();
+
+            }
+
+            const element =
+                document.createElement("div");
+
+            element.className = "gps-marker";
+
+            gpsMarker = new maplibregl.Marker({
+
+                element: element,
+
+                anchor: "center"
+
+            })
+
+            .setLngLat([lng, lat])
+
+            .addTo(map);
+
+            const distance = calculateDelivery(
+
+                lng,
+
+                lat,
+
+                true
+
+            );
+
+            map.flyTo({
+
+                center: [lng, lat],
+
+                zoom: 16,
+
+                duration: 1200
+
+            });
+
+            const nearBorder = tariffs.some(
+
+                function(tariff, index) {
+
+                    const border = (index + 1) * step;
+
+                    return Math.abs(
+
+                        distance - border
+
+                    ) <= accuracy;
+
+                }
+
+            );
+
+            if (accuracy > 100 || nearBorder) {
+
+                showMessage(
+
+                    "Точность GPS: ±" +
+
+                    Math.round(accuracy) +
+
+                    " м. Для уточнения тарифа нажмите на свой дом.",
+
+                    true
+
+                );
+
+            } else {
+
+                showMessage(
+
+                    "Местоположение определено. Точность: ±" +
+
+                    Math.round(accuracy) +
+
+                    " м."
+
+                );
+
+            }
+
+        },
+
+        function(error) {
+
+            if (requestNumber !== gpsRequestNumber) {
+
+                return;
+
+            }
+
+            gpsButton.disabled = false;
+
+            gpsText.textContent = "Где я?";
+
+            let text = "";
+
+            switch (error.code) {
+
+                case 1:
+
+                    text =
+
+                        "Разрешите доступ к геопозиции " +
+
+                        "или выберите дом вручную.";
+
+                    break;
+
+                case 2:
+
+                    text =
+
+                        "Не удалось определить местоположение. " +
+
+                        "Проверьте, включён ли GPS.";
+
+                    break;
+
+                case 3:
+
+                    text =
+
+                        "Время ожидания истекло. " +
+
+                        "Попробуйте ещё раз.";
+
+                    break;
+
+                default:
+
+                    text =
+
+                        "Выберите свой дом на карте вручную.";
+
+            }
+
+            showMessage(text, true);
+
+        },
+
+        {
+
+            enableHighAccuracy: true,
+
+            timeout: 18000,
+
+            maximumAge: 30000
+
+        }
+
+    );
+
+}
+
+// =====================================================
+// ПОЛНОЭКРАННЫЙ РЕЖИМ
+// =====================================================
+
+function resizeMap() {
+
+    if (!map) {
+
+        return;
+
+    }
+
+    requestAnimationFrame(function() {
+
+        map.resize();
+
+    });
+
+}
+
+function updateFullscreenInterface(enabled) {
+
+    fullscreenMode = enabled;
+
+    document.body.classList.toggle(
+
+        "expanded",
+
+        enabled
+
+    );
+
+    document.getElementById("fullscreenText")
+
+        .textContent = enabled
+
+        ? "Свернуть"
+
+        : "На весь экран";
+
+    document.getElementById("fullscreenIcon")
+
+        .textContent = enabled
+
+        ? "✕"
+
+        : "⛶";
+
+    document.getElementById("fullscreenButton")
+
+        .setAttribute(
+
+            "aria-pressed",
+
+            String(enabled)
+
+        );
+
+    requestAnimationFrame(function() {
+
+        if (!map) {
+
+            return;
+
+        }
+
+        map.resize();
+
+        if (initialView && mapReady) {
+
+            showAll(false);
+
+        }
+
+    });
+
+    setTimeout(function() {
+
+        if (!map) {
+
+            return;
+
+        }
+
+        map.resize();
+
+        if (initialView && mapReady) {
+
+            showAll(false);
+
+        }
+
+    }, 350);
+
+}
+
+async function toggleFullscreen() {
+
+    if (fullscreenMode) {
+
+        if (
+
+            document.fullscreenElement &&
+
+            document.exitFullscreen
+
+        ) {
+
+            try {
+
+                await document.exitFullscreen();
+
+            } catch (error) {
+
+                console.warn(error);
+
+            }
+
+        }
+
+        updateFullscreenInterface(false);
+
+        return;
+
+    }
+
+    // Резервный полноэкранный режим через CSS.
+    // Работает и без поддержки Fullscreen API.
+
+    updateFullscreenInterface(true);
+
+    if (mapSection.requestFullscreen) {
+
+        try {
+
+            await mapSection.requestFullscreen();
+
+        } catch (error) {
+
+            // Если браузер запрещает системный
+            // полноэкранный режим, остаётся CSS-режим.
+
+            console.info(
+
+                "Используется полноэкранный режим страницы."
+
+            );
+
+        }
+
+    }
+
+}
+
+document.addEventListener(
+
+    "fullscreenchange",
+
+    function() {
+
+        if (!document.fullscreenElement && fullscreenMode) {
+
+            updateFullscreenInterface(false);
+
+        }
+
+        resizeMap();
+
+    }
+
+);
+
+document.addEventListener("keydown", function(event) {
+
+    if (
+
+        event.key === "Escape" &&
+
+        fullscreenMode &&
+
+        !document.fullscreenElement
+
+    ) {
+
+        updateFullscreenInterface(false);
+
+    }
+
+});
+
+window.addEventListener("resize", function() {
+
+    resizeMap();
+
+    if (map && mapReady && initialView) {
+
+        requestAnimationFrame(function() {
+
+            showAll(false);
+
+        });
+
+    }
+
+});
+
+// =====================================================
+// ЗАПУСК КАРТЫ
+// =====================================================
+
+function initializeMap() {
+
+    if (typeof maplibregl === "undefined") {
+
+        showMapError(
+
+            "Не удалось загрузить библиотеку карты. " +
+
+            "Проверьте интернет-соединение."
+
+        );
+
+        return;
+
+    }
+
+    try {
+
+        map = new maplibregl.Map({
+
+            container: "map",
+
+            style: mapStyle,
+
+            center: center,
+
+            zoom: 10,
+
+            minZoom: 4,
+
+            maxZoom: 19,
+
+            pitch: 0,
+
+            bearing: 0,
+
+            dragRotate: false,
+
+            touchPitch: false,
+
+            attributionControl: false,
+
+            fadeDuration: 200
+
+        });
+
+        map.touchZoomRotate.disableRotation();
+
+        map.addControl(
+
+            new maplibregl.NavigationControl({
+
+                showCompass: false,
+
+                showZoom: true
+
+            }),
+
+            "top-right"
+
+        );
+
+        map.addControl(
+
+            new maplibregl.AttributionControl({
+
+                compact: false,
+
+                customAttribution: [
+
+                    '<a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>',
+
+                    '<a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a>',
+
+                    '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>'
+
+                ]
+
+            }),
+
+            "bottom-right"
+
+        );
+
+        createWarehouseMarker();
+
+        // Загрузка классического оформления.
+
+        map.on("style.load", function() {
+
+            try {
+
+                drawZones();
+
+                mapReady = true;
+
+                loading.hidden = true;
+
+                hideMapError();
+
+                clearTimeout(loadingTimer);
+
+                if (initialView) {
+
+                    showAll(false);
+
+                }
+
+            } catch (error) {
+
+                console.error(error);
+
+                showMapError(
+
+                    "Ошибка при построении зон доставки."
+
+                );
+
+            }
+
+        });
+
+        // Дополнительная проверка наличия зон.
+
+        map.on("idle", function() {
+
+            if (!map.isStyleLoaded()) {
+
+                return;
+
+            }
+
+            if (
+
+                !map.getSource("delivery-zones") ||
+
+                !map.getSource("delivery-borders") ||
+
+                !map.getLayer("delivery-fill") ||
+
+                !map.getLayer("delivery-lines")
+
+            ) {
+
+                drawZones();
+
+            }
+
+            updatePriceMarkers();
+
+        });
+
+        map.on("moveend", function() {
+
+            updatePriceMarkers();
+
+        });
+
+        map.on("zoomend", function() {
+
+            updatePriceMarkers();
+
+        });
+
+        map.on("dragstart", function() {
+
+            initialView = false;
+
+        });
+
+        map.on("zoomstart", function(event) {
+
+            if (event.originalEvent) {
+
+                initialView = false;
+
+            }
+
+        });
+
+        // Нажатие на дом или любую точку.
+
+        map.on("click", function(event) {
+
+            if (!mapReady) {
+
+                return;
+
+            }
+
+            cancelGpsRequest();
+
+            hideMessage();
+
+            calculateDelivery(
+
+                event.lngLat.lng,
+
+                event.lngLat.lat,
+
+                false
+
+            );
+
+        });
+
+        // Обработка ошибок карты.
+
+        map.on("error", function(event) {
+
+            console.error(
+
+                "Ошибка карты:",
+
+                event.error || event
+
+            );
+
+            if (!mapReady) {
+
+                return;
+
+            }
+
+            if (event.sourceId && event.error) {
+
+                showMessage(
+
+                    "Не все участки карты загрузились. " +
+
+                    "Проверьте интернет-соединение.",
+
+                    true
+
+                );
+
+            }
+
+        });
+
+        loadingTimer = setTimeout(function() {
+
+            if (!mapReady) {
+
+                showMapError(
+
+                    "Карта загружается слишком долго. " +
+
+                    "Проверьте интернет или попробуйте " +
+
+                    "открыть страницу в другом браузере."
+
+                );
+
+            }
+
+        }, 25000);
+
+        if (typeof ResizeObserver !== "undefined") {
+
+            const observer = new ResizeObserver(
+
+                function() {
+
+                    resizeMap();
+
+                }
+
+            );
+
+            observer.observe(
+
+                document.getElementById("map")
+
+            );
+
+        }
+
+    } catch (error) {
+
+        console.error(error);
+
+        showMapError(
+
+            "Не удалось запустить карту. " +
+
+            "Проверьте поддержку WebGL " +
+
+            "или откройте страницу в другом браузере."
+
+        );
+
+    }
+
+}
+
+// =====================================================
+// КНОПКИ УПРАВЛЕНИЯ
+// =====================================================
+
+document.getElementById("gpsButton")
+
+    .addEventListener("click", findMe);
+
+document.getElementById("allButton")
+
+    .addEventListener("click", resetToAllZones);
+
+document.getElementById("warehouseButton")
+
+    .addEventListener("click", showWarehouse);
+
+document.getElementById("fullscreenButton")
+
+    .addEventListener("click", toggleFullscreen);
+
+// Запускаем карту.
+
+initializeMap();
+
+</script>
+
+</body>
+</html>
